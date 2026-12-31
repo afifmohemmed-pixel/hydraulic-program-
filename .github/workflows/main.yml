@@ -64,4 +64,4 @@ jobs:
           X
       - run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
-        with: {name: hydraulic-sim, path: app/build/outputs/apk/debug/app-debug.apk}
+        with: {name: hydraulic-sim, path: app/build/outputs/apk/debug/app-debug.
