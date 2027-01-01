@@ -1,0 +1,241 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<style>
+body{margin:0;font-family:sans-serif;background:#fff;color:#123;display:flex;flex-direction:column;height:100vh}
+#bar{display:flex;gap:4px;padding:6px;overflow-x:auto;border-bottom:1px solid #ccd;flex:none}
+button{border:1px solid #99a;background:#fff;border-radius:6px;padding:8px 10px;white-space:nowrap;font-size:14px;color:#123}
+button.on{background:#135;color:#fff}
+#main{flex:1;display:flex;direction:ltr;min-height:0}body{user-select:none;-webkit-user-select:none}#card{display:none;position:fixed;top:8%;left:20%;right:20%;max-height:80%;overflow:auto;z-index:9;background:#fff;border:2px solid #135;border-radius:10px;padding:14px;text-align:center;box-shadow:0 4px 20px #0005}#s{touch-action:none}.drag .d{animation:none}#wrap{flex:1;overflow:auto;direction:ltr}
+#lib{width:180px;flex:none;overflow:auto;padding:4px;border-right:2px solid #135;direction:rtl}
+#lib h3{margin:10px 0 6px}.g{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.g button{white-space:normal;font-size:10px;padding:3px}.g svg{width:100%;height:40px}
+#key{font-size:12px;padding:4px;text-align:center}#key b{margin:0 6px}
+.d{stroke-dasharray:8 6;animation:f .6s linear infinite}@keyframes f{to{stroke-dashoffset:-14}}
+</style></head><body>
+<div id="bar"><button id="add">+ القطع</button><button id="run">▶ تشغيل</button><button id="del">حذف</button><button id="rot">⟳ تدوير</button><button id="demo">مثال</button><button id="zoom">تصغير</button><button id="clr">مسح الكل</button></div>
+<div id="main"><div id="lib"></div><div id="wrap"><svg id="s" width="910" height="910" viewBox="0 0 1300 1300"></svg></div></div><div id="card"></div>
+<div id="key"><b style="color:#d61f1f">● ضغط عالٍ</b><b style="color:#f08a00">● ضغط تشغيل</b><b style="color:#1565d8">● راجع/عادم</b><b style="color:#178a3a">● سحب</b></div>
+<script>
+const $=i=>document.getElementById(i), C={hi:'#d61f1f',work:'#f08a00',ret:'#1565d8',suc:'#178a3a',off:'#333'};
+const L=(a,b,c,d,x='')=>`<path d="M${a} ${b}L${c} ${d}" ${x}/>`;
+const circ=(x,y,r)=>`<circle cx="${x}" cy="${y}" r="${r}"/>`;
+const txt=(x,y,t)=>`<text x="${x}" y="${y}" font-size="11" stroke="none" fill="#123" text-anchor="middle">${t}</text>`;
+const D={};
+function def(id,fl,en,ar,w,h,ports,draw,x){D[id]={fl,en,ar,w,h,ports,draw,...x}}
+// مصادر وتصريف
+for(const [id,fl,en,ar] of [['pump','h','Hydraulic pump','مضخة هيدروليكية'],['comp','p','Air compressor','ضاغط هواء']])
+ def(id,fl,en,ar,60,60,{T:[30,60],P:[30,0]},()=>circ(30,30,20)+L(30,0,30,10)+L(30,50,30,60)+`<path d="M30 10L23 22H37Z" fill="${fl=='h'?'#123':'#fff'}"/>`+txt(10,58,'M'),{src:'P'});
+def('tank','h','Tank','خزان',60,30,{T:[30,0]},()=>L(30,0,30,22)+'<path d="M10 14V28H50V14" fill="none"/>',{sink:'T'});
+def('exh','p','Exhaust / silencer','عادم / كاتم صوت',60,30,{T:[30,0]},()=>L(30,0,30,8)+'<path d="M18 8H42L30 26Z"/>',{sink:'T'});
+// تحكم
+def('relief','h','Relief valve','صمام تصريف الضغط',60,60,{P:[30,60],T:[30,0]},p=>'<rect x="12" y="12" width="36" height="36"/>'+L(30,0,30,12)+L(30,48,30,60)+L(40,45,40,17)+'<path d="M40 14l-4 8h8z M48 20l5 4-5 4 5 4-5 4" />',{relief:1});
+for(const f of ['h','p']){const s=f=='h'?'':'_p',n=f=='h'?'':' (pneumatic)',a=f=='h'?'':' هوائي';
+ def('check'+s,f,'Check valve'+n,'صمام عدم رجوع'+a,60,60,{A:[30,60],B:[30,0]},()=>L(30,0,30,20)+circ(30,31,8)+L(30,39,30,60)+'<path d="M18 28L30 16L42 28" fill="none"/>',{one:[['A','B']]});
+ def('thr'+s,f,'Throttle valve'+n,'صمام خانق'+a,60,60,{A:[30,60],B:[30,0]},()=>L(30,0,30,60)+'<path d="M18 18Q30 30 18 42M42 18Q30 30 42 42" fill="none"/>'+L(12,48,48,14),{both:[['A','B']],slow:1});
+ def('gauge'+s,f,'Pressure gauge'+n,'عداد ضغط'+a,60,60,{A:[30,60]},()=>circ(30,28,18)+L(30,46,30,60)+L(22,36,40,18),{});}
+def('filter','h','Filter','فلتر',60,60,{A:[30,60],B:[30,0]},()=>'<path d="M30 8L52 30L30 52L8 30Z"/>'+L(30,0,30,8)+L(30,52,30,60)+L(8,30,52,30,'stroke-dasharray="4"'),{both:[['A','B']]});
+def('frl','p','Air service unit FRL','وحدة خدمة الهواء',60,60,{A:[30,60],B:[30,0]},()=>'<rect x="8" y="10" width="44" height="40"/>'+L(30,0,30,60)+txt(19,34,'FRL'),{both:[['A','B']]});
+def('shut','p','Shuttle valve (OR)','صمام أو (ترددي)',90,60,{X:[0,30],Y:[90,30],A:[45,0]},()=>'<rect x="18" y="16" width="54" height="28"/>'+L(0,30,18,30)+L(72,30,90,30)+L(45,0,45,16)+circ(45,30,9),{one:[['X','A'],['Y','A']]});
+// صمامات اتجاهية: كل وضع قائمة وصلات
+function dcv(id,f,en,ar,ports,pos,norm=0){const n=pos.length;def(id,f,en,ar,n*60+(n<3?60:0),60,
+ Object.fromEntries(Object.entries(ports).map(([k,v])=>[k,[v[0]+(n==3?60:n==2?60:0),v[1]]])),null,{pos,norm,base:ports,shift:n==3?60:60})}
+const P4={P:[20,60],T:[40,60],A:[20,0],B:[40,0]},P3={P:[20,60],T:[40,60],A:[20,0]},P5={R:[10,60],P:[30,60],S:[50,60],A:[20,0],B:[40,0]};
+for(const f of ['h','p']){const s=f=='h'?'':'_p',a=f=='h'?'':' هوائي';
+ dcv('v22'+s,f,'2/2 valve','صمام 2/2'+a,{P:[30,60],A:[30,0]},[[],[['P','A']]]);
+ dcv('v32'+s,f,'3/2 valve','صمام 3/2'+a,P3,[[['A','T']],[['P','A']]]);}
+dcv('v42','h','4/2 valve','صمام 4/2',P4,[[['P','B'],['A','T']],[['P','A'],['B','T']]]);
+const X=[['P','A'],['B','T']],Y=[['P','B'],['A','T']];
+dcv('v43c','h','4/3 closed center','صمام 4/3 مركز مغلق',P4,[X,[],Y],1);
+dcv('v43t','h','4/3 tandem center','صمام 4/3 مركز ترادفي',P4,[X,[['P','T']],Y],1);
+dcv('v43o','h','4/3 open center','صمام 4/3 مركز مفتوح',P4,[X,[['P','T'],['A','T'],['B','T']],Y],1);
+dcv('v43f','h','4/3 float center','صمام 4/3 مركز عائم',P4,[X,[['A','T'],['B','T']],Y],1);
+dcv('v52','p','5/2 valve','صمام 5/2 هوائي',P5,[[['P','B'],['A','R']],[['P','A'],['B','S']]]);
+dcv('v53','p','5/3 closed center','صمام 5/3 مركز مغلق',P5,[[['P','A'],['B','S']],[],[['P','B'],['A','R']]],1);
+// مشغلات
+for(const f of ['h','p']){const s=f=='h'?'':'_p',a=f=='h'?'':' هوائي';
+ for(const [id,en,ar,dbl] of [['cyl1','Single-acting cylinder','أسطوانة أحادية الفعل',0],['cyl2','Double-acting cylinder','أسطوانة ثنائية الفعل',1]])
+  def(id+s,f,en,ar+a,150,60,dbl?{A:[15,60],B:[95,60]}:{A:[15,60]},null,{cyl:dbl+1});
+ def('mot'+s,f,f=='h'?'Hydraulic motor':'Air motor','محرك'+(f=='h'?' هيدروليكي':' هوائي'),60,60,{A:[30,60],B:[30,0]},p=>circ(30,30,20)+L(30,0,30,10)+L(30,50,30,60)+`<path d="M30 22L23 10H37Z" fill="${f=='h'?'#123':'#fff'}"/>`,{motor:1});}
+// مكتبة موسعة
+const INFO={};
+function box(label){return ()=>'<rect x="10" y="12" width="40" height="36"/>'+L(30,0,30,12)+L(30,48,30,60)+txt(30,34,label)}
+function inl(f,id,en,ar,label,info,x={both:[['A','B']]}){def(id,f,en,ar,60,60,{A:[30,60],B:[30,0]},box(label),x);INFO[id]=info}
+function one(f,id,en,ar,label,info,x){def(id,f,en,ar,60,60,{A:[30,60]},()=>circ(30,26,20)+L(30,46,30,60)+txt(30,30,label),x||{});INFO[id]=info}
+for(const [id,f,en,ar,info] of [['vpump','h','Variable pump','مضخة متغيرة الإزاحة','تضخ الزيت بتدفق قابل للتغيير.'],['hpump','h','Hand pump','مضخة يدوية','تولد الضغط بتشغيل يدوي.'],['receiver','p','Compressed air source','مصدر هواء مضغوط','يغذي الدائرة بالهواء المضغوط.']]){
+ def(id,f,en,ar,60,60,{T:[30,60],P:[30,0]},()=>circ(30,30,20)+L(30,0,30,10)+L(30,50,30,60)+(id=='vpump'?L(8,52,52,8):'')+txt(30,34,id=='hpump'?'HP':'▲'),{src:'P'});INFO[id]=info}
+inl('h','reduce','Pressure reducing valve','صمام تخفيض الضغط','PR','يحد ضغط الفرع الذي بعده.');
+inl('h','seq','Sequence valve','صمام تتابع','SQ','يسمح بالمرور بعد بلوغ ضغط معين.');
+inl('h','cbal','Counterbalance valve','صمام موازنة الحمل','CB','يمنع سقوط الحمل بفعل وزنه.');
+inl('h','unload','Unloading valve','صمام تفريغ الحمل','UL','يصرف تدفق المضخة إلى الخزان عند ضغط معين.');
+inl('h','fcomp','Compensated flow control','منظم تدفق معوض','FC','يثبت التدفق رغم تغير الحمل.',{both:[['A','B']],slow:1});
+inl('h','cooler','Oil cooler','مبرد زيت','❄','يخفض حرارة الزيت.');
+inl('h','heater','Oil heater','سخان زيت','♨','يسخن الزيت في الأجواء الباردة.');
+inl('h','strain','Suction strainer','مصفاة سحب','# #','تمنع الشوائب الكبيرة من دخول المضخة.');
+inl('h','flow','Flow meter','عداد تدفق','Q','يقيس كمية الزيت المارة.');
+inl('h','coupl','Quick coupling','وصلة سريعة','QC','تفصل الخرطوم وتوصله بسرعة.');
+inl('p','filt_p','Air filter','فلتر هواء','F','ينقي الهواء من الغبار.');
+inl('p','regul','Pressure regulator','منظم ضغط','R','يثبت ضغط الهواء الخارج.');
+inl('p','lub','Lubricator','مزيتة','L','تضيف رذاذ زيت للهواء.');
+inl('p','dryer','Air dryer','مجفف هواء','D','يزيل الرطوبة من الهواء.');
+inl('p','sep','Water separator','فاصل ماء','W','يجمع الماء المتكثف.');
+inl('p','delay','Time delay valve','صمام تأخير زمني','t','يؤخر مرور الإشارة.',{one:[['A','B']],slow:1});
+for(const [f,s] of [['h',''],['p','_p']]){
+ inl(f,'owfc'+s,'One-way flow control','خانق أحادي الاتجاه','⇅','يخنق التدفق لضبط سرعة المشغل (مبسط).',{both:[['A','B']],slow:1});
+ one(f,'accu'+s,f=='h'?'Accumulator':'Air tank',f=='h'?'مراكم هيدروليكي':'خزان هواء','ACC','يخزن طاقة الضغط.');
+ one(f,'psw'+s,'Pressure switch','مفتاح ضغط','PS','يعطي إشارة كهربائية عند ضغط محدد.');
+ one(f,'temp'+s,'Thermometer','مقياس حرارة','°C','يقيس درجة الحرارة.');
+ const id='ball'+s;def(id,f,'Shut-off valve','محبس',60,60,{A:[30,60],B:[30,0]},q=>L(30,0,30,16)+L(30,44,30,60)+'<path d="M18 16H42L18 44H42Z"/>'+txt(48,34,q.st?'ON':'OFF'),{pos:[[],[['A','B']]]});INFO[id]='يفتح الخط أو يغلقه. المسه للتبديل.';
+ const t='tee'+s;def(t,f,'Manifold / Tee','موزع توصيل',90,30,{A:[0,15],B:[90,15],C:[45,0],E:[45,30]},()=>L(0,15,90,15)+L(45,0,45,30)+circ(45,15,4),{both:[['A','B'],['A','C'],['A','E']]});INFO[t]='يقسم الخط إلى عدة فروع.';}
+def('pcheck','h','Pilot operated check','صمام عدم رجوع بإشارة',90,60,{A:[45,60],B:[45,0],X:[0,45]},()=>L(45,0,45,20)+circ(45,31,8)+L(45,39,45,60)+'<path d="M33 28L45 16L57 28" fill="none"/>'+L(0,45,37,34,'stroke-dasharray="4"'),{one:[['A','B']],pilot:1});INFO.pcheck='يمنع الرجوع إلا عند وصول ضغط إلى X.';
+def('and','p','Two pressure valve (AND)','صمام و (ضغطين)',90,60,{X:[0,30],Y:[90,30],A:[45,0]},()=>'<rect x="18" y="16" width="54" height="28"/>'+L(0,30,18,30)+L(72,30,90,30)+L(45,0,45,16)+txt(45,35,'&'),{and:1});INFO.and='يعطي خرجاً عند وجود الإشارتين X و Y معاً.';
+def('qex','p','Quick exhaust valve','صمام تصريف سريع',90,60,{P:[45,60],A:[45,0],R:[90,30]},()=>'<rect x="22" y="14" width="46" height="32"/>'+L(45,0,45,14)+L(45,46,45,60)+L(68,30,90,30)+txt(45,34,'QE'),{qex:1,vent:1});INFO.qex='يصرف هواء الأسطوانة بسرعة.';
+for(const [id,f,en,ar,m,info] of [['rot','h','Rotary actuator','مشغل دوار','±','يدور بزاوية محدودة.'],['rot_p','p','Rotary actuator','مشغل دوار هوائي','±','يدور بزاوية محدودة.'],['mot2','h','Bidirectional motor','محرك باتجاهين','⇆','يدور في الاتجاهين.']]){
+ def(id,f,en,ar,60,60,{A:[30,60],B:[30,0]},()=>circ(30,30,20)+L(30,0,30,10)+L(30,50,30,60)+txt(30,35,m),{motor:1});INFO[id]=info}
+for(const [f,s] of [['h',''],['p','_p']])for(const [id,en,ar,mark,dbl,info] of [['ram','Plunger cylinder','أسطوانة غاطسة','RAM',1,'تدفع بالضغط وتعود بالحمل.'],['tele','Telescopic cylinder','أسطوانة تلسكوبية','TEL',2,'شوط طويل من جسم قصير.'],['cush','Cushioned cylinder','أسطوانة بمخمدات','CUSH',2,'تخفف الصدمة في نهاية الشوط.'],['thru','Double rod cylinder','أسطوانة بذراعين','2R',2,'ذراع من كل جهة.'],['rodl','Rodless cylinder','أسطوانة بلا ذراع','NR',2,'تنقل العربة على طول الجسم.']]){
+ def(id+s,f,en,ar,150,60,dbl==2?{A:[15,60],B:[95,60]}:{A:[15,60]},null,{cyl:dbl,mark});INFO[id+s]=info}
+// صمامات بوسائل تشغيل
+const ACT={sol:['Solenoid','ملف كهربائي','<rect x="-14" y="20" width="14" height="20"/><path d="M-12 38L-2 22"/>'],lev:['Lever','ذراع يدوي','<path d="M0 30H-8L-14 14"/><circle cx="-14" cy="12" r="3"/>'],btn:['Push button','زر ضغط','<path d="M0 30H-10M-10 22V38"/>'],rol:['Roller','بكرة','<path d="M0 30H-8"/><circle cx="-12" cy="30" r="5"/>'],pil:['Pilot','إشارة ضغط','<path d="M0 30H-14" stroke-dasharray="3"/><path d="M-6 26L0 30L-6 34Z"/>']};
+for(const b of ['v22','v32','v22_p','v32_p','v42','v43c','v43t','v52','v53'])for(const a in ACT){const d=D[b];def(b+a,d.fl,d.en+' '+ACT[a][0],d.ar+' - '+ACT[a][1],d.w,60,d.ports,null,{pos:d.pos,norm:d.norm,base:d.base,act:ACT[a][2]});INFO[b+a]='صمام اتجاهي يوجه التدفق، يشغل بواسطة '+ACT[a][1]+'. المسه لتغيير وضعه.'}
+Object.assign(INFO,{pump:'تسحب الزيت من الخزان وتضخه في الدائرة.',comp:'يضغط الهواء ويغذي الدائرة.',tank:'يخزن الزيت ويستقبل الراجع.',exh:'يطلق الهواء إلى الجو.',relief:'يحمي الدائرة بتصريف الضغط الزائد.',check:'يمرر في اتجاه واحد فقط.',thr:'يضيق الممر لتقليل السرعة.',gauge:'يبين الضغط.',filter:'ينقي الزيت.',frl:'فلتر ومنظم ومزيتة.',shut:'يعطي خرجاً من X أو Y.',cyl1:'تتحرك بالضغط وتعود بنابض.',cyl2:'تتقدم وترجع بالضغط.',mot:'يحول الضغط إلى دوران.',v:'صمام اتجاهي يوجه التدفق. المسه لتغيير وضعه.'});
+const info=t=>INFO[t]||INFO[t.replace('_p','')]||(D[t].pos?INFO.v:'');
+// قطع إضافية
+for(const [id,en,ar,m,info] of [['gpump','Gear pump','مضخة تروس','G','تعطي تدفقاً ثابتاً بواسطة ترسين.'],['vane','Vane pump','مضخة ريشية','V','تضخ بريش منزلقة بهدوء.'],['piston','Piston pump','مضخة مكبسية','P','تعطي ضغطاً عالياً وكفاءة عالية.']]){
+ def(id,'h',en,ar,60,60,{T:[30,60],P:[30,0]},()=>circ(30,30,20)+L(30,0,30,10)+L(30,50,30,60)+txt(30,34,m),{src:'P'});INFO[id]=info}
+def('emotor','h','Electric motor','محرك كهربائي',60,60,{},()=>circ(30,30,20)+txt(30,34,'M'),{});INFO.emotor='يدير المضخة.';
+one('h','breather','Tank breather','متنفس الخزان','AIR','يرشح الهواء الداخل إلى الخزان.');
+one('h','level','Level indicator','مبين مستوى','LVL','يبين مستوى الزيت.');
+one('h','sensor','Pressure sensor','حساس ضغط','mA','يحول الضغط إلى إشارة كهربائية.');
+inl('h','brake','Brake valve','صمام كبح','BR','يكبح المحرك ويمنع انفلات الحمل.');
+inl('h','fdiv','Flow divider','مقسم تدفق','÷','يقسم التدفق بين فرعين (مبسط).');
+inl('h','decel','Deceleration valve','صمام تباطؤ','↓Q','يبطئ المشغل قرب نهاية الشوط (مبسط).',{both:[['A','B']],slow:1});
+inl('h','cart','Cartridge valve','صمام خرطوشي','CV','صمام مدمج داخل كتلة لتدفقات كبيرة (مبسط).');
+inl('h','union','Rotary union','وصلة دوارة','RU','تنقل الزيت إلى جزء دوار.');
+inl('h','hose','Hose','خرطوم','〰','ينقل الزيت بمرونة.');
+for(const [id,en,ar,info] of [['prop','Proportional valve','صمام تناسبي','يتحكم بالاتجاه والتدفق بالتدريج.'],['servo','Servo valve','صمام مؤازر','تحكم دقيق وسريع مع تغذية راجعة.']]){const d=D.v43c;
+ def(id,'h',en,ar,d.w,60,d.ports,null,{pos:d.pos,norm:1,base:d.base,act:ACT.sol[2]});INFO[id]=info}
+const CATS=['المصادر وملحقاتها','صمامات الضغط','صمامات التدفق','صمامات الاتجاه','المشغلات','القياس والتوصيل'];
+const base=t=>t.replace(/_p$/,'');
+function catNo(t){const d=D[t],b=base(t);
+ if(d.src||d.sink||['filter','strain','cooler','heater','accu','breather','emotor','filt_p','frl','lub','dryer','sep'].includes(b))return 0;
+ if(['relief','reduce','seq','cbal','unload','brake','regul'].includes(b))return 1;
+ if(['thr','owfc','fcomp','fdiv','decel','delay'].includes(b))return 2;
+ if((d.pos&&!d.draw)||['check','pcheck','shut','and','qex','cart'].includes(b))return 3;
+ if(d.cyl||d.motor)return 4;return 5}
+const CTL={relief:'ببرغي النابض أو بإشارة عن بعد.',reduce:'بضبط النابض لتحديد ضغط الفرع.',seq:'بضبط ضغط الفتح.',cbal:'بضبط النابض مع إشارة ضغط.',unload:'بإشارة ضغط خارجية.',brake:'بضغط خط التغذية وضبط النابض.',regul:'بمقبض الضبط.',
+ check:'تلقائي حسب اتجاه التدفق.',pcheck:'يفتح للرجوع بضغط X.',shut:'تلقائي بالضغط الأعلى.',and:'بإشارتي X و Y.',qex:'تلقائي عند انقطاع ضغط P.',prop:'بتيار كهربائي متدرج.',servo:'بإشارة إلكترونية مع تغذية راجعة.',cart:'بصمام قيادة صغير.',
+ vpump:'بتغيير الإزاحة يدوياً أو بمعوض أو كهربائياً.',piston:'بزاوية القرص المائل.',vane:'بتغيير لامركزية الحلقة في النوع المتغير.',gpump:'بسرعة المحرك.',hpump:'بذراع يدوي.',emotor:'بمفتاح تشغيل أو مغير سرعة.',cooler:'بمفتاح حرارة.',heater:'بمفتاح حرارة.',accu:'بضغط الشحن وصمام العزل.',
+ psw:'تضبط نقطة الفصل ببرغي.',sensor:'يرسل إشارته إلى PLC.',ball:'بذراع يدوي. المسه للتبديل.'};
+const CTL0=['لا يحتاج تحكماً غالباً، ويلزمه فحص وتنظيف دوري.','بضبط النابض.','بمقبض الفتحة.','يدوياً أو ميكانيكياً أو كهربائياً أو بإشارة ضغط.','الاتجاه بصمام الاتجاه، والسرعة بالتدفق، والقوة بالضغط.','للقراءة أو التوصيل، بلا تحكم.'];
+function showCard(t){const d=D[t];$('card').innerHTML=`<h3>${d.ar}<br>${d.en}</h3><p><b>القسم:</b> ${CATS[catNo(t)]}</p><p><b>الوظيفة:</b> ${info(t)||'قطعة ضمن الدائرة.'}</p><p><b>التحكم:</b> ${CTL[base(t)]||CTL0[catNo(t)]}</p><small>المس البطاقة للإغلاق</small>`;$('card').style.display='block'}
+const tr=q=>`rotate(${q.r||0} ${D[q.t].w/2} ${D[q.t].h/2})`;
+// التشغيل
+const momentary=t=>/(btn|rol)$/.test(t), adj=d=>d.slow&&d.both;
+function controls(q,y){const d=D[q.t],w=d.w,btn=(x,bw,label,val,on)=>`<g data-op="${q.id}:${val}"><rect x="${x}" y="${y}" width="${bw}" height="30" rx="6" stroke="#135" fill="${on?'#135':'#fff'}"/><text x="${x+bw/2}" y="${y+20}" font-size="13" stroke="none" fill="${on?'#fff':'#135'}" text-anchor="middle">${label}</text></g>`;
+ if(d.pos){if(d.pos.length==3)return ['◀','■','▶'].map((l,i)=>btn(w/2-69+i*47,44,l,i,q.st==i)).join('');
+  const on=q.st!=(d.norm||0);return btn(w/2-40,80,momentary(q.t)?'اضغط':on?'مُشغّل':'تشغيل',1-q.st,on)}
+ if(adj(d))return btn(w/2-40,80,'فتحة '+(q.o??50)+'%','o',false);return ''}
+// الرسم
+let parts=[],pipes=[],sel=null,mode='',running=false,net={lv:{},flow:{}};
+const key=(i,p)=>i+'.'+p;
+function symbol(q){const d=D[q.t],col=p=>C[net.lv[key(q.id,p)]]||C.off;
+ if(d.cyl){const x=10+q.x2*70,a=col('A'),b=d.cyl==2?col('B'):'#fff';
+  return `<rect x="5" y="10" width="${x-5}" height="34" fill="${a}" fill-opacity=".35"/><rect x="${x+10}" y="10" width="${95-x}" height="34" fill="${b}" fill-opacity="${d.cyl==2?.35:1}"/><rect x="5" y="10" width="100" height="34" fill="none"/><rect x="${x}" y="11" width="10" height="32" fill="#789"/><rect x="${x+10}" y="23" width="${105-x+x*0.35}" height="8" fill="#bcd"/>`+L(15,44,15,60)+(d.mark?txt(55,8,d.mark):'')+(d.cyl==2?L(95,44,95,60):'<path d="M'+(x+10)+' 14l10 26l8-26l8 26" fill="none"/>')}
+ if(d.pos&&!d.draw){const n=d.pos.length,c=q.st;let h='';d.pos.forEach((list,i)=>{const o=60+(i-c)*60,used=new Set(list.flat());
+   h+=`<g transform="translate(${o} 0)"><rect x="0" y="10" width="60" height="40" fill="${i==c?'#fff8d6':'#fff'}"/>`;
+   for(const [a,b] of list){const A=d.base[a],B=d.base[b],y=v=>v?50:10,k=i==c?col(a):C.off;
+    h+=`<path d="M${A[0]} ${y(A[1])}L${B[0]} ${y(B[1])}" style="stroke:${k}"/><circle cx="${B[0]}" cy="${y(B[1])}" r="3" style="fill:${k}"/>`}
+   for(const p in d.base)if(!used.has(p)){const [px,py]=d.base[p],y=py?42:18;h+=L(px,py?50:10,px,y)+L(px-5,y,px+5,y)}
+   h+='</g>'});
+  for(const p in d.ports){const [x,y]=d.ports[p];h+=L(x,y,x,y?50:10,`style="stroke:${col(p)}"`)+txt(x+7,y?60:8,p)}if(d.act)h+=`<g transform="translate(${60-c*60} 0)">${d.act}</g>`;return h}
+ const c=col(Object.keys(d.ports)[d.src?1:0]);return `<g style="stroke:${c}" fill="${c==C.off?'#fff':c}" fill-opacity=".2">${d.draw(q)}</g>`}
+function pt(k){const [i,p]=k.split('.'),q=parts.find(q=>q.id==i),d=D[q.t],o=d.ports[p],a=(q.r||0)*Math.PI/180,x=o[0]-d.w/2,y=o[1]-d.h/2;return [q.x+d.w/2+Math.round(x*Math.cos(a)-y*Math.sin(a)),q.y+d.h/2+Math.round(x*Math.sin(a)+y*Math.cos(a))]}
+function render(){let h='';
+ pipes.forEach(([a,b],i)=>{let f=net.flow[i];if(f<0)[a,b]=[b,a];const [x,y]=pt(a),[u,v]=pt(b),m=(y+v)/2,d=`M${x} ${y}V${m}H${u}V${v}`,c=C[net.lv[a]]||C.off;
+  h+=`<g data-pipe="${i}" fill="none"><path d="${d}" stroke="transparent" stroke-width="18"/><path d="${d}" stroke="${c}" stroke-width="3"/>${f?`<path class="d" style="animation-delay:-${Date.now()%600}ms" d="${d}" stroke="#ffe34d" stroke-width="2"/>`:''}</g>`});
+ for(const q of parts){const d=D[q.t];h+=`<g data-id="${q.id}" transform="translate(${q.x} ${q.y})" stroke="#123" stroke-width="2" fill="#fff"><g transform="${tr(q)}"><rect width="${d.w}" height="${d.h}" fill="transparent" stroke="none"/>${symbol(q)}`;const ty=d.h/2+((q.r||0)%180?d.w:d.h)/2;
+  for(const p in d.ports){const [x,y]=d.ports[p];h+=`<circle data-port="${key(q.id,p)}" cx="${x}" cy="${y}" r="9" stroke="none" fill="${sel==key(q.id,p)?'#e0f':'#123'}" fill-opacity="${sel==key(q.id,p)?1:.35}"/>`}h+=`</g>${txt(d.w/2,ty+14,d.en)}${txt(d.w/2,ty+27,d.ar)}${controls(q,ty+33)}</g>`}
+ $('s').innerHTML=h}
+// المحاكاة
+function graph(old={}){const g={},r={},add=(a,b,i,dir)=>{(g[a]=g[a]||[]).push([b,i,dir]);(r[b]=r[b]||[]).push([a,i,-dir])};
+ pipes.forEach(([a,b],i)=>{add(a,b,i,1);add(b,a,i,-1)});
+ for(const q of parts){const d=D[q.t],k=p=>key(q.id,p);
+  for(const [a,b] of d.both||[]){const o=q.o??50;if(d.slow&&!o)continue;add(k(a),k(b),d.slow?'slow'+o:null,0);add(k(b),k(a),d.slow?'slow'+o:null,0)}
+  for(const [a,b] of d.one||[])add(k(a),k(b),null,0);
+  if(d.pos)for(const [a,b] of d.pos[q.st]){add(k(a),k(b),null,0);add(k(b),k(a),null,0)}}
+ for(const q of parts){const d=D[q.t],k=p=>key(q.id,p),on=p=>old[k(p)]=='hi'||old[k(p)]=='work';
+  if(d.pilot&&on('X'))add(k('B'),k('A'),null,0);
+  if(d.and&&on('X')&&on('Y')){add(k('X'),k('A'),null,0);add(k('Y'),k('A'),null,0)}
+  if(d.qex){if(on('P'))add(k('P'),k('A'),null,0);else add(k('A'),k('R'),null,0)}}
+ return [g,r]}
+function reach(g,start){const m=new Map(start.map(s=>[s,null])),Q=[...start];while(Q.length){const a=Q.shift();for(const [b,i,dir] of g[a]||[])if(!m.has(b)){m.set(b,[a,i,dir]);Q.push(b)}}return m}
+function trace(m,n,sign){let open=100;while(m.get(n)){const [a,i,dir]=m.get(n);if(typeof i=='string')open=Math.min(open,+i.slice(4));else if(i!==null)net.flow[i]=dir*sign;n=a}return open}
+function step(){const old=net.lv;net={lv:{},flow:{}};if(!running)return render();
+ const [g,r]=graph(old),used=new Set(pipes.flat()),vents=parts.filter(q=>D[q.t].fl=='p'&&(D[q.t].pos||D[q.t].vent)).flatMap(q=>['R','S','T'].filter(p=>D[q.t].ports[p]).map(p=>key(q.id,p))).filter(k=>!used.has(k)),
+  ks=f=>parts.filter(q=>D[q.t][f]).map(q=>key(q.id,D[q.t][f])).concat(f=='sink'?vents:[]);
+ const P=reach(g,ks('src')),T=reach(r,ks('sink')),moving=new Set();
+ const go=(a,b)=>{const s=trace(P,a,1),t=b?trace(T,b,-1):100;moving.add(a);return Math.min(s,t)};
+ for(const q of parts){const d=D[q.t],A=key(q.id,'A'),B=key(q.id,'B'),a=P.has(A)&&!T.has(A),b=P.has(B)&&!T.has(B);
+  if(d.cyl){let dir=0,i,o;
+   if(d.cyl==1){if(a){dir=1;i=A}else if(T.has(A)&&q.x2>0){dir=-1;o=A}}
+   else if(a&&T.has(B)){dir=1;i=A;o=B}else if(b&&T.has(A)){dir=-1;i=B;o=A}
+   const n=Math.max(0,Math.min(1,q.x2+dir*.04));
+   if(n!=q.x2){const open=i?go(i,o):trace(T,o,-1);q.x2=Math.max(0,Math.min(1,q.x2+dir*.04*open/100))}}
+  if(d.motor){if(a&&T.has(B))go(A,B);else if(b&&T.has(A))go(B,A)}}
+ // فتح صمام التصريف عند انسداد المضخة
+ for(const s of ks('src')){const one=reach(g,[s]);if(!moving.size&&![...one.keys()].some(n=>T.has(n))){
+   for(const q of parts)if(D[q.t].relief&&one.has(key(q.id,'P'))&&T.has(key(q.id,'T'))){trace(one,key(q.id,'P'),1);trace(T,key(q.id,'T'),-1)}}
+  else for(const n of one.keys())if(ks('sink').includes(n))trace(one,n,1)}
+ for(const n of T.keys())net.lv[n]='ret';
+ for(const s of ks('src')){const one=reach(g,[s]),open=[...one.keys()].some(n=>ks('sink').includes(n));
+  const busy=[...moving].some(n=>one.has(n));
+  for(const n of one.keys())net.lv[n]=open?(T.has(n)&&n!=s?'ret':'work'):busy?'work':'hi'}
+ for(const q of parts)if(D[q.t].src){const t=key(q.id,'T');for(const n of reach(g,[t]).keys())if(net.lv[n]=='ret')net.lv[n]='suc'}
+ render()}
+setInterval(()=>{if(running&&!drag)step()},120);
+// اللمس
+$('s').addEventListener('touchstart',e=>{if(e.target.closest('[data-id]'))e.preventDefault()},{passive:false});
+const save=()=>{try{localStorage.setItem('hyd',JSON.stringify({parts,pipes}))}catch(e){}};
+let drag=null,uid=Date.now();
+const at=e=>{const p=new DOMPoint(e.clientX,e.clientY).matrixTransform($('s').getScreenCTM().inverse());return [p.x,p.y]};
+const startHold=f=>{clearTimeout(hold);hold=setTimeout(f,5000)};
+let raf=0,hold=0,pan=null,mom=null;const release=()=>{if(mom){mom.st=D[mom.t].norm||0;mom=null;save();step()}};addEventListener('pointerup',release);addEventListener('pointercancel',release);
+$('s').onpointerdown=e=>{const t=e.target,port=t.dataset.port,g=t.closest('[data-id]'),pi=t.closest('[data-pipe]');
+ const op=t.closest('[data-op]');
+ if(op&&!mode){const [id,v]=op.dataset.op.split(':'),q=parts.find(q=>q.id==id);
+  if(v=='o')q.o={100:50,50:25,25:0,0:100}[q.o??50];else{q.st=momentary(q.t)&&D[q.t].pos.length==2?1-(D[q.t].norm||0):+v;if(momentary(q.t))mom=q}
+  if(!running)$('run').onclick();save();step();return}
+ if(mode=='del'){if(g){const id=g.dataset.id;parts=parts.filter(q=>q.id!=id);pipes=pipes.filter(p=>!p.some(k=>k.split('.')[0]==id))}else if(pi)pipes.splice(+pi.dataset.pipe,1);sel=null}
+ else if(mode=='rot'&&g){const q=parts.find(q=>q.id==g.dataset.id);q.r=((q.r||0)+90)%360}
+ else if(port){if(sel&&sel!=port){pipes.push([sel,port]);sel=null}else sel=sel?null:port}
+ else if(g){const q=parts.find(q=>q.id==g.dataset.id),[x,y]=at(e);drag={q,dx:x-q.x,dy:y-q.y,x,y,moved:false};startHold(()=>{if(drag){drag.held=true;showCard(q.t)}})}
+ else{pan={x:e.clientX,y:e.clientY};return}
+ save();step()};
+function startMove(){const q=drag.q;$('s').classList.add('drag');drag.el=$('s').querySelector(`[data-id="${q.id}"]`);$('s').appendChild(drag.el);
+ drag.lines=[];pipes.forEach(([a,b],i)=>{if(net.flow[i]<0)[a,b]=[b,a];if([a,b].some(k=>k.split('.')[0]==q.id))drag.lines.push({a,b,els:$('s').querySelectorAll(`[data-pipe="${i}"] path`)})})}
+function moveDom(){raf=0;if(!drag||!drag.el)return;const q=drag.q;drag.el.setAttribute('transform',`translate(${q.x} ${q.y})`);
+ for(const l of drag.lines){const [x,y]=pt(l.a),[u,v]=pt(l.b),d=`M${x} ${y}V${(y+v)/2}H${u}V${v}`;for(const p of l.els)p.setAttribute('d',d)}}
+addEventListener('pointermove',e=>{if(pan){$('wrap').scrollLeft-=e.clientX-pan.x;$('wrap').scrollTop-=e.clientY-pan.y;pan={x:e.clientX,y:e.clientY};return}
+ if(!drag)return;const [x,y]=at(e);if(!drag.moved){if(Math.hypot(x-drag.x,y-drag.y)<8)return;drag.moved=true;clearTimeout(hold);startMove()}
+ drag.q.x=x-drag.dx;drag.q.y=y-drag.dy;if(!raf)raf=requestAnimationFrame(moveDom)});
+function endDrag(tap){clearTimeout(hold);pan=null;if(!drag)return;const q=drag.q,d=D[q.t];if(tap&&!drag.moved&&!drag.held&&d.pos)q.st=(q.st+1)%d.pos.length;
+ q.x=Math.round(q.x/10)*10;q.y=Math.round(q.y/10)*10;$('s').classList.remove('drag');drag=null;save();step()}
+addEventListener('pointerup',()=>endDrag(true));
+addEventListener('pointercancel',()=>endDrag(false));
+$('card').onclick=()=>$('card').style.display='none';oncontextmenu=e=>e.preventDefault();
+function make(t,x,y){const q={id:++uid,t,x,y,st:D[t].norm||0,x2:0};parts.push(q);return q}
+$('lib').innerHTML=[['h','هيدروليك Hydraulic'],['p','نيوماتيك Pneumatic']].map(([f,n])=>`<h3>${n}</h3>`+CATS.map((c,i)=>{const list=Object.entries(D).filter(([id,d])=>d.fl==f&&catNo(id)==i);return list.length?`<details><summary>${i+1}. ${c}</summary><div class="g">`+list.map(([id,d])=>`<button data-t="${id}"><svg viewBox="-18 -5 ${d.w+36} 75" stroke="#123" stroke-width="2" fill="#fff">${symbol({id:0,t:id,st:d.norm||0,x2:0})}</svg>${d.en}<br>${d.ar}</button>`).join('')+'</div></details>':''}).join('')).join('');
+let held=false,lp=null;
+$('lib').onpointerdown=e=>{const b=e.target.closest('[data-t]');held=false;if(!b)return;lp={x:e.clientX,y:e.clientY};startHold(()=>{held=true;showCard(b.dataset.t)})};
+$('lib').onpointermove=e=>{if(lp&&Math.hypot(e.clientX-lp.x,e.clientY-lp.y)>12)clearTimeout(hold)};
+$('lib').onpointerup=$('lib').onpointercancel=()=>{clearTimeout(hold);lp=null};
+$('lib').onclick=e=>{const b=e.target.closest('[data-t]');if(!b||held){held=false;return}const w=$('wrap'),z=1300/$('s').clientWidth;make(b.dataset.t,Math.round((w.scrollLeft+40)*z),Math.round((w.scrollTop+60)*z));save();render()};
+$('add').onclick=()=>$('lib').style.display=$('lib').style.display=='none'?'block':'none';
+$('run').onclick=()=>{running=!running;$('run').textContent=running?'■ إيقاف':'▶ تشغيل';if(!running)parts.forEach(q=>q.x2=0);step()};
+const setMode=m=>{mode=mode==m?'':m;sel=null;for(const k of ['del','rot'])$(k).className=mode==k?'on':'';render()};$('del').onclick=()=>setMode('del');$('rot').onclick=()=>setMode('rot');
+let small=false;$('zoom').onclick=()=>{small=!small;$('s').setAttribute('width',small?585:910);$('s').setAttribute('height',small?585:910);$('zoom').textContent=small?'تكبير':'تصغير'};
+let ask=0;$('clr').onclick=()=>{if(Date.now()-ask<3000){parts=[];pipes=[];save();render();$('clr').textContent='مسح الكل'}else{ask=Date.now();$('clr').textContent='اضغط مرة أخرى'}};
+$('demo').onclick=()=>{parts=[];pipes=[];const m=(t,x,y)=>make(t,x,y).id,c=(a,p,b,q)=>pipes.push([a+'.'+p,b+'.'+q]);
+ const tk=m('tank',70,620),pu=m('pump',70,500),rv=m('relief',220,500),gg=m('gauge',10,380),v=m('v43c',40,300),th=m('thr',80,180),cy=m('cyl2',85,50),t2=m('tank',130,430),t3=m('tank',220,420);
+ c(pu,'T',tk,'T');c(pu,'P',v,'P');c(pu,'P',rv,'P');c(pu,'P',gg,'A');c(rv,'T',t3,'T');c(v,'T',t2,'T');c(v,'A',th,'A');c(th,'B',cy,'A');c(v,'B',cy,'B');save();step()};
+try{const s=JSON.parse(localStorage.getItem('hyd'));if(s){parts=s.parts;pipes=s.pipes}}catch(e){}
+render();
+</script></body></html>
